@@ -1,0 +1,9 @@
+# Secrets (S-5)
+.env
+
+# wg-easy database: server/client keys and configs (F-5)
+data/
+
+# Backups contain the same keys (S-8)
+*.tar.gz
+*.tar.gz.gpg

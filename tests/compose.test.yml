@@ -1,0 +1,45 @@
+# Local end-to-end test topology, layered on ../docker-compose.yml by e2e.sh.
+# The compose default network stands in for the private LAN (10.77.0.0/24):
+#   svc1 10.77.0.10  ports 80 (approved) and 8080 (not approved)
+#   svc2 10.77.0.11  port 80 (not approved)
+# The VPN client runs on a separate "internet" network and reaches wg-easy
+# through the published UDP port on the Docker host.
+services:
+  wg-easy:
+    container_name: !reset null
+    volumes:
+      - e2e-data:/etc/wireguard
+
+  svc1:
+    image: busybox:1.37
+    command: sh -c 'echo svc1 > /tmp/index.html && httpd -p 8080 -h /tmp && httpd -f -v -p 80 -h /tmp'
+    networks:
+      default:
+        ipv4_address: 10.77.0.10
+
+  svc2:
+    image: busybox:1.37
+    command: sh -c 'echo svc2 > /tmp/index.html && httpd -f -p 80 -h /tmp'
+    networks:
+      default:
+        ipv4_address: 10.77.0.11
+
+  client:
+    image: alpine:3.22
+    command: sh -c 'apk add -q --no-cache wireguard-tools-wg-quick curl && touch /ready && sleep infinity'
+    cap_add:
+      - NET_ADMIN
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      - internet
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+  internet: {}
+
+volumes:
+  e2e-data: {}

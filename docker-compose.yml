@@ -1,0 +1,38 @@
+services:
+  wg-easy:
+    # Pinned version (S-6). Upgrade procedure: README.md > Upgrade.
+    image: ghcr.io/wg-easy/wg-easy:15.5.0
+    container_name: wg-easy
+    restart: unless-stopped
+    # firewall.sh applies the client allowlist, then runs the image's default command.
+    command: ["sh", "/vpn/firewall.sh", "/usr/bin/dumb-init", "node", "server/index.mjs"]
+    environment:
+      - ALLOWED_SERVICES=${ALLOWED_SERVICES:?set ALLOWED_SERVICES in .env}
+      - DISABLE_IPV6=true
+      # INIT_* values are only read on the very first start (empty ./data).
+      # After that, change these settings in the web UI.
+      - INIT_ENABLED=true
+      - INIT_USERNAME=${INIT_USERNAME:?set INIT_USERNAME in .env}
+      - INIT_PASSWORD=${INIT_PASSWORD:-}
+      - INIT_HOST=${INIT_HOST:?set INIT_HOST in .env}
+      - INIT_PORT=51820
+      - INIT_IPV4_CIDR=${INIT_IPV4_CIDR:?set INIT_IPV4_CIDR in .env}
+      # wg-easy only accepts the IPv4 CIDR together with an IPv6 one. Unused: IPv6 is disabled.
+      - INIT_IPV6_CIDR=fdcc:ad94:bacf:61a4::cafe:0/112
+      - INIT_ALLOWED_IPS=${INIT_ALLOWED_IPS:?set INIT_ALLOWED_IPS in .env}
+      # Optional; passed through only if set in .env.
+      - INIT_DNS
+    volumes:
+      - ./data:/etc/wireguard
+      - ./firewall.sh:/vpn/firewall.sh:ro
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "51820:51820/udp"
+      # Web UI: VPS localhost only, reached through an SSH tunnel (S-3, S-7).
+      - "127.0.0.1:51821:51821/tcp"
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
